@@ -6,92 +6,88 @@ use std::time::Duration;
 use futures::stream::{self, StreamExt};
 use reqwest::Client;
 
+struct ImgUrl {
+    tpl: String,
+    ext: String,
+}
+
+impl {
+    pub get(&self, a: &str, b: &str, c: &str) -> String {
+        self.tpl.replacen("{}", a, 1).replacen("{}", b, 1).replacen("{}", c, 1)
+    }
+}
+
 async fn download_chapter(client: Client, m: String, ch: i32) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let dir_name = format!("{:03}", ch);
     let dir_path = Path::new(&dir_name);
     let mut format = 0;
-
     if !dir_path.exists() {
         fs::create_dir_all(dir_path)?;
     }
-
     let mut img = 0;
 
-    let origin = client.get(format!("https://mangarawad.city/manga/{}/chapter-{}", m, ch)).send().await?;
+    let origin = client.get(format!("https://mangarawad.online/manga/{}/chapter-{}", m, ch)).send().await?;
     let origin_html = if origin.status().is_success() {
         match origin.text().await {
             Ok(html) => {
                 html
             }
-            Err(_) => {
-                println!("{}: internal: no origin", ch);
+            Err(e) => {
+                println!("{:03}: no origin: {}", ch, e);
                 return Ok(());
             }
         }
     } else {
-        println!("{}: internal: no origin", ch);
+        println!("{:03}: no origin", ch);
         return Ok(());
     };
 
-    
     let target = vec![
-        ("https://iphotomg.com/{}/chapter_{}/page_{}.jpg", "jpg"),
-        ("https://iphotomg.com/{}/chapter_{}/page_{}.webp", "webp"),
-        ("https://iphotomg.com/{}/chapter_{}/image_{}.webp", "webp"),
-        ("https://iphotomg.com/{}/chapter_{}/{}.webp", "webp"),
+        ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/page_{}.jpg".to_string(), ext: "jpg".to_string() },
+        ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/page_{}.webp".to_string(), ext: "webp".to_string() },
+        ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/image_{}.webp".to_string(), ext: "webp".to_string() },
+        ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/{}.webp".to_string(), ext: "webp".to_string() },
     ];
-    for (t, _ex) in target.iter() {
-        let url = t.replacen("{}", &m, 1).replacen("{}", &ch.to_string(), 1).replacen("{}", &img.to_string(), 1);
+    for t in target {
+        let url = t.get(&m, &ch.to_string(), &img.to_string());
         if origin_html.contains(&url) {
             break;
         }
         format += 1;
     }
     if format >= target.len() {
-        println!("error: no match format");
+        println!("error: {:03}: no match format", ch);
         return Ok(());
     }
     loop {
-        let url = target[format].0.replacen("{}", &m, 1).replacen("{}", &ch.to_string(), 1).replacen("{}", &img.to_string(), 1);
+        let url = target[format].get(&m, &ch.to_string(), &img.to_string());
         let file_name = format!("{:02}.{}", img, target[format].1);
         let out_file = dir_path.join(file_name);
         if !origin_html.contains(&url) {
-            if img == 0 {
-                println!("{}: internal: not found", ch);
-            } else {
-                println!("{}: {}", ch, img);
-            }
+            println!("{:03}: {}", ch, img);
             break;
         }
         match client.get(&url).send().await {
             Ok(response) => {
-                if !response.status().is_success() {
-                    if img == 0 {
-                        println!("{}: internal: {}", ch, response.status());
-                    }
-                    break; 
-                }
-
                 if let Ok(bytes) = response.bytes().await {
                     match image::load_from_memory(&bytes) {
                         Ok(_) => {
                             let mut file = File::create(out_file)?;
                             file.write_all(&bytes)?;
                         }
-                        Err(_) => {
+                        Err(e) => {
+                            println!("{:03}: img: {}", ch, e);
                         }
                     }
                 }
             }
-            Err(_) => {
+            Err(e) => {
+                println!("{:03}: img: {}", ch, e);
             }
         }
-
         img += 1;
-
         tokio::time::sleep(Duration::from_millis(200)).await;
     }
-
     Ok(())
 }
 
@@ -104,12 +100,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
 
     // 共有して使うHTTPクライアントを作成
-    let client = Client::builder()
-        .timeout(Duration::from_secs(10))
-        .build()?;
-
-    let concurrent_requests = 10;
-
+    let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
+    let concurrent_requests: u32 = if args.len() < 5 { args[4].parse().unwrap() } else { 3 };
     println!("start (並行数: {})...", concurrent_requests);
 
     stream::iter(args[2].parse().unwrap()..=args[3].parse().unwrap()).for_each_concurrent(concurrent_requests, |ch| {
@@ -117,7 +109,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         let m_clone = args[1].clone();
         async move {
             if let Err(e) = download_chapter(client_clone, m_clone, ch).await {
-                eprintln!("{}: external: {}", ch, e);
+                eprintln!("{}: {}", ch, e);
             }
         }
     }).await;
