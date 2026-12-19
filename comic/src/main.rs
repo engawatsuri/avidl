@@ -12,7 +12,7 @@ struct ImgUrl {
 }
 
 impl ImgUrl {
-    pub get(&self, a: &str, b: &str, c: &str) -> String {
+    pub fn get(&self, a: &str, b: &str, c: &str) -> String {
         self.tpl.replacen("{}", a, 1).replacen("{}", b, 1).replacen("{}", c, 1)
     }
 }
@@ -61,7 +61,7 @@ async fn download_chapter(client: Client, m: String, ch: i32) -> Result<(), Box<
     }
     loop {
         let url = target[format].get(&m, &ch.to_string(), &img.to_string());
-        let file_name = format!("{:02}.{}", img, target[format].1);
+        let file_name = format!("{:02}.{}", img, target[format]);
         let out_file = dir_path.join(file_name);
         if !origin_html.contains(&url) {
             println!("{:03}: {}", ch, img);
@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 共有して使うHTTPクライアントを作成
     let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
-    let concurrent_requests: u32 = if args.len() < 5 { args[4].parse().unwrap() } else { 3 };
+    let concurrent_requests: usize = if args.len() < 5 { args[4].parse().unwrap() } else { 3 };
     println!("start (並行数: {})...", concurrent_requests);
 
     stream::iter(args[2].parse().unwrap()..=args[3].parse().unwrap()).for_each_concurrent(concurrent_requests, |ch| {
