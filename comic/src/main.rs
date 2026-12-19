@@ -61,7 +61,7 @@ async fn download_chapter(client: Client, m: String, ch: i32) -> Result<(), Box<
     }
     loop {
         let url = target[format].get(&m, &ch.to_string(), &img.to_string());
-        let file_name = format!("{:02}.{}", img, target[format]);
+        let file_name = format!("{:02}.{}", img, target[format].ext);
         let out_file = dir_path.join(file_name);
         if !origin_html.contains(&url) {
             println!("{:03}: {}", ch, img);
