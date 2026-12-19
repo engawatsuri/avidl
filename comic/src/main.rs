@@ -11,7 +11,7 @@ struct ImgUrl {
     ext: String,
 }
 
-impl {
+impl ImgUrl {
     pub get(&self, a: &str, b: &str, c: &str) -> String {
         self.tpl.replacen("{}", a, 1).replacen("{}", b, 1).replacen("{}", c, 1)
     }
