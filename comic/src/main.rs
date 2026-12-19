@@ -48,7 +48,7 @@ async fn download_chapter(client: Client, m: String, ch: i32) -> Result<(), Box<
         ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/image_{}.webp".to_string(), ext: "webp".to_string() },
         ImgUrl { tpl: "https://iphotomg.com/{}/chapter_{}/{}.webp".to_string(), ext: "webp".to_string() },
     ];
-    for t in target {
+    for t in &target {
         let url = t.get(&m, &ch.to_string(), &img.to_string());
         if origin_html.contains(&url) {
             break;
