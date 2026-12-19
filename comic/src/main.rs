@@ -101,7 +101,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     // 共有して使うHTTPクライアントを作成
     let client = Client::builder().timeout(Duration::from_secs(10)).build()?;
-    let concurrent_requests: usize = if args.len() < 5 { args[4].parse().unwrap() } else { 3 };
+    let concurrent_requests: usize = if args.len() > 4 { args[4].parse().unwrap() } else { 3 };
     println!("start (並行数: {})...", concurrent_requests);
 
     stream::iter(args[2].parse().unwrap()..=args[3].parse().unwrap()).for_each_concurrent(concurrent_requests, |ch| {
